@@ -16,12 +16,12 @@
 
 ## What is Synth?
 
-**Synth** is a self-hosted AI research engine that goes beyond simple web search. It automatically extracts content from **any URL** (web pages, PDFs, videos, audio, images), analyzes it with Claude AI, and synthesizes comprehensive answers with citations.
+**Synth** is a self-hosted AI research engine that goes beyond simple web search. It automatically extracts content from **any URL** (web pages, PDFs, videos, audio, images), analyzes the text with your chosen chat model, and synthesizes comprehensive answers with citations.
 
 Think of it as your personal research assistant that:
 - Searches the web via SearXNG (aggregates multiple search engines)
 - Extracts text from PDFs, transcribes videos/audio, analyzes images
-- Analyzes each source with Claude for key facts and insights
+- Analyzes each source for key facts and insights
 - Synthesizes everything into a comprehensive markdown answer
 - Caches aggressively (95% cost savings on repeat queries)
 
@@ -33,10 +33,10 @@ Think of it as your personal research assistant that:
 - **Code Repository Analysis**: Analyzes entire GitHub repos with commit-aware caching
 - **Universal Content Extraction**: Web, PDF, video, audio, image, code - ALL formats
 - **Multi-Modal Analysis**: Automatic content type detection and intelligent routing
-- **AI-Powered Synthesis**: Claude analyzes sources and generates comprehensive answers
+- **AI-Powered Synthesis**: The selected model combines facts and quotes across sources
 - **Intelligent Caching**: 2-layer cache (extraction + LLM) with semantic matching
-- **Self-Hosted**: No external dependencies except Claude/Whisper/OpenAI APIs
-- **Privacy-First**: All data stays on your server
+- **Self-Hosted**: Choose Claude or an OpenAI-compatible server for text analysis and synthesis
+- **Data flow**: Hosted models receive prompts and source content. See [Chat provider](#chat-provider) for local text inference.
 - **RESTful API**: Simple HTTP endpoints for integration
 
 ---
@@ -226,7 +226,7 @@ OpenClaw will run the installer automatically!
 **Prerequisites:**
 - Rust 1.88+ (`curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`)
 - SearXNG instance (local or remote)
-- Anthropic API key (Claude)
+- Anthropic API key (default) or an [OpenAI-compatible chat server](#chat-provider)
 - OpenAI API key (optional, for video/audio transcription)
 - `yt-dlp` installed (`pip install yt-dlp` - for video support)
 
@@ -408,7 +408,7 @@ synth/
 │   │   ├── video.rs  # Video transcription
 │   │   ├── audio.rs  # Audio transcription
 │   │   └── image.rs  # Image analysis
-│   ├── llm/          # Claude integration
+│   ├── llm/          # Text analysis and synthesis
 │   ├── search/       # SearXNG client
 │   └── shared/       # Common utilities
 ├── docs/             # Comprehensive documentation
@@ -423,10 +423,10 @@ synth/
    - Check cache first (cache key = `hash(url)`)
    - If miss: extract content → store in cache
    - If hit: return cached content instantly
-4. **Analyze** → Claude analyzes each source (5 concurrent)
+4. **Analyze** → The chat model analyzes each source (5 concurrent)
    - Check cache first (cache key = `hash(url + query)`)
    - Extract key facts, quotes, confidence
-5. **Synthesize** → Claude combines all sources
+5. **Synthesize** → The chat model combines all sources
 6. **Return** → Markdown with citations
 
 See [Architecture Documentation](docs/architecture/) for deep dive.
@@ -438,7 +438,7 @@ See [Architecture Documentation](docs/architecture/) for deep dive.
 ### Environment Variables
 
 ```bash
-# Required
+# Required for the default provider
 ANTHROPIC_API_KEY=sk-ant-...   # Claude API key
 
 # Optional
@@ -446,6 +446,37 @@ OPENAI_API_KEY=sk-...           # Whisper API (video/audio)
 SEARXNG_URL=http://localhost:8888  # SearXNG instance
 CACHE_TTL_SECONDS=86400        # Legacy cache TTL (24h)
 ```
+
+### Chat provider
+
+For the manual installation, you can replace the Anthropic key with these
+settings in `.env`. Set the model to the exact ID served by your local server.
+
+```dotenv
+LLM_PROVIDER=local
+OPENAI_API_BASE=http://127.0.0.1:8080/v1
+LLM_MODEL=local
+```
+
+To send page text, queries and source excerpts to a hosted Chat Completions
+endpoint, set `LLM_PROVIDER=openai` and use its HTTPS API base and model ID.
+For example, a Deftrouter configuration would use these values:
+
+```dotenv
+LLM_PROVIDER=openai
+OPENAI_API_BASE=https://api.deftrouter.com/v1
+LLM_MODEL=openai-gpt-5-4-mini
+```
+
+Supply the server's key separately as `LLM_API_KEY` if needed. Replace or unset
+it when changing servers. Synth appends `/chat/completions` and expects a text
+reply, including JSON for page analysis. Restart Synth after changing settings.
+Leaving `LLM_PROVIDER` unset selects Claude. There is no automatic fallback.
+
+This setting covers text inference only. Search and page downloads still use
+the network. Image analysis uses `ANTHROPIC_API_KEY`, and embeddings and
+transcription use `OPENAI_API_KEY`. Leave those keys unset to disable these
+optional cloud calls.
 
 ### Cache Configuration
 
@@ -530,7 +561,7 @@ Returns synthesis from official docs, tutorials, Stack Overflow, Reddit discussi
 
 - Rust 1.88+ with `cargo`
 - SearXNG instance (Docker recommended)
-- API keys (Anthropic, optionally OpenAI)
+- A configured [chat provider](#chat-provider)
 
 ### Setup
 
@@ -572,7 +603,7 @@ synth/
 │   ├── cache/            # Caching system
 │   │   ├── mod.rs        # Legacy PageCache
 │   │   └── manager.rs    # CacheManager
-│   ├── llm/mod.rs        # Claude integration
+│   ├── llm/mod.rs        # Text analysis and synthesis
 │   ├── search/           # SearXNG client
 │   ├── shared/           # Utilities
 │   └── models/mod.rs     # Data structures

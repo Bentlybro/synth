@@ -170,7 +170,7 @@ mod tests {
     #[test]
     fn test_index_basic() -> Result<()> {
         let temp_dir = TempDir::new()?;
-        let index = SearchIndex::new(temp_dir.path())?;
+        let index = SearchIndex::new(temp_dir.path().join("index"))?;
 
         // Add a test page
         index.add_page(IndexedPage {

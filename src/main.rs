@@ -41,9 +41,8 @@ async fn main() -> Result<()> {
     // Load environment variables
     dotenvy::dotenv().ok();
     
-    let anthropic_api_key = std::env::var("ANTHROPIC_API_KEY")
-        .context("ANTHROPIC_API_KEY environment variable not set")?;
-    
+    let llm = LLMAnalyzer::from_env()?;
+
     let openai_api_key = std::env::var("OPENAI_API_KEY").ok();
 
     let port = std::env::var("PORT")
@@ -108,7 +107,6 @@ async fn main() -> Result<()> {
     let search = SearXNGSearch::new(searxng_url);
     let youtube = YouTubeSearcher::new(openai_api_key.clone());
     let scraper = Scraper::new(50); // Max 50 concurrent scrapes
-    let llm = LLMAnalyzer::new(anthropic_api_key);
     let extractor = ExtractorRouter::new();
 
     if openai_api_key.is_some() {
